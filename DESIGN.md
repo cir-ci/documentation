@@ -153,7 +153,7 @@ In MDX, markdown does not work inside a JSX element's text: use `<code>` and `<a
   close `</Steps>`, write the text, open a new `<Steps>` and carry on with the `start` attribute of the list.
 - `SettingCard.astro`: one variable or setting. `<SettingCard name="PUBLIC_URL" defaultValue="http://localhost:3000" type="URL">`
   description `</SettingCard>`; `required` for required ones. For the full reference keep using `EnvTable`.
-- `CopyCommand.tsx`: one command with a Copy button, `<CopyCommand client:visible command="npx circi upload ./screenshots --wait" />`.
+- `CopyCommand.tsx`: one command with a Copy button, `<CopyCommand client:visible command="npx @circi/cli upload ./screenshots --wait" />`.
   For several lines use a fenced `sh` block (Expressive Code adds its own copy button).
 - `ReviewCompare.astro` / `.tsx`: the landing page's before / after / diff slider (React island). Landing page only.
 - `RefList.astro` / `RefItem.astro`: a list of entries whose subject is a long piece of code, such as error messages or commands, with what each means under it. Use it instead of a two-column table whose first column is long code: the code gets the full column width and nothing scrolls sideways on a phone. `<RefItem labelName="HTTP status" label="409">` (an optional tag at the end of the line, such as an HTTP status or exit code; `labelName` is read before it by screen readers, since there's no column header), then `<Fragment slot="term">` with the code (markdown, several messages are fine), then the explanation. Keep real grids (several short columns) as tables.
