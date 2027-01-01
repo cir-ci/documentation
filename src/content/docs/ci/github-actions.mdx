@@ -124,7 +124,9 @@ jobs:
           wait: true
 ```
 
-The shards find each other through the workflow run's ID. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. `fail-fast: false` keeps one failed test job from cancelling the others, which would leave the build waiting for shards that never come. A re-run of the workflow is a new attempt and starts a new build, and shards of different attempts don't join, so re-run all the jobs rather than only the failed one.
+The shards find each other through the workflow run's ID. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. `fail-fast: false` keeps one failed test job from cancelling the others, which would leave the build waiting for shards that never come. A re-run is a new attempt and starts a new build, and shards of different attempts don't join, so use **Re-run all jobs**, not **Re-run failed jobs**. That goes for a job that failed because changes needed approval too.
+
+With `wait`, a job first waits up to 30 minutes for the other shards, and only then does the timeout for the result start ([Sharding](/ci/cli/#sharding)).
 
 ## Pull requests from forks
 
@@ -135,7 +137,55 @@ GitHub doesn't give a repository's secrets to workflows triggered by a pull requ
   if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 ```
 
+The [Vitest](/ci/vitest/#wait-makes-the-run-a-gate), [Cypress](/ci/cypress/#wait-makes-the-run-a-gate) and [Storybook](/ci/storybook/#--wait-makes-the-run-a-gate) plugins skip such a run by themselves, and Dependabot's too, also with `wait`.
+
 Don't switch to `pull_request_target` to get the secret: it runs with your secrets on code from the fork.
+
+When a fork's pull request does upload, a fork's `main` shows as `fork:main` and doesn't count as a build of your default branch, so it never becomes a baseline.
+
+## Merge queues
+
+If the CirCI check is required and the repository uses a merge queue, run the workflow for the queue too:
+
+```yaml
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+```
+
+The queue's build carries the pull request's number (the last one, for a group) and the branch the queue merges into. When its screenshots and their baseline are the ones someone already approved on the pull request, [the approval carries over](/reference/build-statuses/#when-nobody-decides) and nobody has to review again. The check is reported on the queue's own commit; the pull request's comment and `/circi` commands stay with the pull request's own builds.
+
+After `/circi rerun` on a build someone had decided, the build needs a new decision. Then add the pull request to the queue again: approving alone doesn't turn the queue's check green.
+
+## Jobs started by other events
+
+On GitHub Actions, the CLI works out what a build is about from the event:
+
+| Event | The build's commit and branch |
+|---|---|
+| `workflow_run` | Those of the run it follows, and its pull request's number when GitHub lists it. A fork's branch is named `owner:branch` |
+| `merge_group` | The queue's commit and branch, with the pull request's number |
+| `issue_comment`, `issues`, `check_suite`, `repository_dispatch` and others that run on the default branch's latest commit | The commit and branch that are checked out, and no branch when that is the default one |
+| `push`, `schedule`, `workflow_dispatch` | The commit and branch of the run |
+
+A build with no branch isn't a build of the default branch, so it isn't approved automatically and doesn't move the baseline. If such a job does take screenshots of the default branch, say so:
+
+```yaml
+env:
+  CIRCI_BRANCH: main
+```
+
+GitHub lists no pull request for a fork's run, so in a `workflow_run` job set `CIRCI_PR_NUMBER` yourself if you want the number on the build. That job has your secrets: only upload the files the first workflow made, and don't check out or run the fork's code in it.
+
+When one job takes the screenshots and a `workflow_run` job uploads them, check out the pull request's own commit in the job that takes them. The build is then compared with the commit the branch started from:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    ref: ${{ github.event.pull_request.head.sha }}
+```
 
 ## When something goes wrong
 
@@ -146,6 +196,6 @@ Don't switch to `pull_request_target` to get the secret: it runs with your secre
 | `The server refused the token` | The token belongs to another project, or was rotated. |
 | The check never appears | The project isn't linked to this repository, or the App isn't installed on it ([GitHub troubleshooting](/integrations/github/#troubleshooting)). |
 | Every screenshot is "added" on a pull request | The project has no approved baseline yet. Approve the first build, on `main`, once. |
-| The upload step fails (the CLI exits `1`) | A project that isn't linked uses the job as the gate. Approve the changes in the dashboard, then re-run the job. |
+| The upload step fails (the CLI exits `1`) | A project that isn't linked uses the job as the gate. Approve the changes in the dashboard, then re-run the job (all jobs, if it's sharded). |
 
 Every message the CLI prints is in [Errors and exit codes](/reference/errors-and-exit-codes/).

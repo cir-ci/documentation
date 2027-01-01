@@ -92,6 +92,20 @@ An instance admin adds the GitHub sign-in provider in Instance settings, or sets
 
 CirCI verifies the installation with GitHub (it requests a token and lists the repositories), so the App must really be installed there. An installation belongs to one workspace of the instance.
 
+### Who may connect an installation
+
+An owner or admin of the workspace, who is also one of these:
+
+- **Someone who administers the installation on GitHub.** CirCI looks at the GitHub account linked in **Profile** › **Signed in with**. It must be the account the App is installed on, or an admin of every repository the App was given, which an organization's owners are.
+- **An instance admin.**
+
+An instance admin has to connect it when:
+
+- the instance has no GitHub sign-in, or uses GitHub Enterprise Server
+- the installation has 500 repositories or more, or GitHub takes too long to answer about them
+
+Someone with a shell on the server can also use [`circi admin github link`](#link-a-project-to-a-repository). If you may not connect an installation, you come back to the Integrations page, which says why and what to do. Installations that are already connected keep working, and the workspace's owners and admins can connect them again.
+
 ### Link a project to a repository
 
 Each project reports to one repository. There are four ways to link:
@@ -106,7 +120,7 @@ circi admin github link --org acme --project web --repo acme/web --installation 
 circi admin github unlink --org acme --project web
 ```
 
-The installation ID is the number at the end of the installation's settings address on GitHub. The command checks it with GitHub before saving anything. Linking from the project's settings page records the installation without that check, so prefer the integration's page when you can.
+The installation ID is the number at the end of the installation's settings address on GitHub. The command checks it with GitHub before saving anything.
 
 ## What appears where
 
@@ -163,7 +177,7 @@ Reply on the pull request with one of these on a line of its own:
 | --- | --- |
 | `/circi approve` | Approves the newest build of each build name on the pull request |
 | `/circi reject` | Rejects them |
-| `/circi rerun` | Processes the builds again, for example after changing a threshold |
+| `/circi rerun` | Processes the builds again, for example after changing a threshold. A decision someone had made on them no longer counts, and CirCI replies that they need a new one |
 
 CirCI reacts to the comment with a thumbs-up when it acted. When it didn't, it reacts with a thumbs-down and says why in **one help comment per pull request**. That comment is found again by a hidden marker and edited in place, so repeated mistakes never pile up comments. It carries the latest reason:
 
@@ -172,6 +186,7 @@ CirCI reacts to the comment with a thumbs-up when it acted. When it didn't, it r
 | No build yet | "There's no CirCI build for this pull request yet. Reply again once your tests have uploaded screenshots." |
 | Still processing | "The latest build is still processing. Reply `/circi approve` again when its check finishes." |
 | Processing failed | "The latest build failed, so there's nothing to approve. `/circi rerun` processes it again." |
+| Upload never finished | "Nothing to approve: the latest build's upload never finished, so some of its screenshots are missing. Run the CI job again to upload them." |
 | Nothing to decide | "Nothing to approve: the latest build has no visual changes, and this project doesn't require approval." |
 | You aren't linked | "I couldn't tell who you are in CirCI. Sign in at `PUBLIC_URL` with GitHub, using a member of this project's workspace, then try again." (The real text also names the page where the account is linked.) |
 
@@ -266,6 +281,7 @@ For an App set up by hand, the same two changes apply. There is no change on the
 | What you see | Why, and what to do |
 | --- | --- |
 | The dialog says **Not set up on this server** | The instance has no GitHub App yet. An instance admin creates one under **Instance settings** |
+| **GitHub wasn't connected** after installing the App | You may not connect that installation: see [Who may connect an installation](#who-may-connect-an-installation) |
 | No check appears on the pull request | The project isn't linked to this repository. Check **Repository** in the project's settings, and that the App is installed on it |
 | The check never moves from "Processing screenshots…" | The worker isn't running or the build is stuck. See [Instance administration](/settings/instance-administration/) for the worker's health |
 | `/circi approve` gets a thumbs-down | Read the help comment: it names the reason (see the table above) |

@@ -153,9 +153,23 @@ Each webhook's page lists its recent deliveries: time, event, attempt, and the s
 
 ## Address rules
 
-An address must be an `http` or `https` URL with no username or password in it. By default it must be public: `localhost`, private networks (such as `10.x` and `192.168.x`), addresses that only work on the local link (`169.254.x.x`, which includes cloud metadata services), and names that stay inside a network (`.local`, `.internal`, `.lan`, `.home.arpa`, or no dot at all) are refused. A name is checked again at delivery time, because it can start pointing somewhere else later; a delivery to a name that now resolves to a private address is skipped and recorded as "The address is on a private network".
+An address must be an `http` or `https` URL with no username or password in it. By default it must be public: `localhost`, private networks (such as `10.x` and `192.168.x`), addresses that only work on the local link (`169.254.x.x`, which includes cloud metadata services), and names that stay inside a network (`.local`, `.internal`, `.lan`, `.home.arpa`, or no dot at all) are refused. A name is checked again at delivery time, because it can start pointing somewhere else later; a delivery to a name that resolves to a private address is skipped and recorded as "The address is on a private network".
 
-If your receivers live on your own network, set `WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true` on the server (see [Environment variables](/reference/environment-variables/)). That lifts the rule for every webhook on the instance.
+The same rule covers the other addresses people enter: a [GitLab](/integrations/gitlab/) server, a [Jira](/integrations/jira/) site, a workspace's [identity provider](/self-hosting/authentication/#single-sign-on-for-a-workspace) and a browser's push service.
+
+### Allow hosts on your own network
+
+List them on the server in `WEBHOOK_ALLOWED_PRIVATE_HOSTS` and restart:
+
+```sh
+WEBHOOK_ALLOWED_PRIVATE_HOSTS=gitlab.corp.example,10.0.0.5
+```
+
+- Use names or addresses, separated by commas, without `https://` or a port. There are no wildcards or ranges.
+- A listed name may have a private address. A loopback or link-local address has to be listed itself.
+- A listed address may be called under any name that points to it.
+
+`WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true` allows every address instead, for all of these calls. See [Environment variables](/reference/environment-variables/#webhooks-and-web-push).
 
 ## Regenerate a signing secret
 
@@ -173,7 +187,7 @@ There's no way to read a secret again later. If you didn't copy it, regenerate i
 | --- | --- |
 | **Failing: fetch failed** next to a webhook | CirCI couldn't reach the address: wrong host or port, or a firewall. Press **Send test** after fixing it |
 | The receiver rejects every request | The secret is wrong or was regenerated, or the signature was computed over re-serialized JSON instead of the raw body. See [Verify the signature](#verify-the-signature) |
-| A delivery shows "The address is on a private network" | The name now resolves to a private address. Use a public address or set `WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true` |
+| A delivery shows "The address is on a private network" | The name now resolves to a private address. Use a public address, or [allow the host](#allow-hosts-on-your-own-network) |
 | A delivery shows a `3xx` status | Redirects aren't followed. Put the final address in the webhook |
 | The same delivery arrives twice | A retry after a slow answer. Ignore repeats of the same `CirCI-Delivery` value |
 | Nothing arrives for a build | The webhook isn't subscribed to the event, or it was removed. Each webhook needs at least one event |

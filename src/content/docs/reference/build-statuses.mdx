@@ -27,7 +27,7 @@ pending ─▶ uploading ─▶ processing ─▶ complete
 ```
 
 - **`pending`, `uploading`.** The build exists and CI is still sending files. When the last shard of the build is finalized, it moves to `processing`.
-- **`processing`.** A worker is comparing. A re-run sets it back to `processing`, clears its conclusion and review status, supersedes the earlier decisions on its screenshots, and queues a new job.
+- **`processing`.** A worker is comparing. A re-run sets it back to `processing`, clears its conclusion and review status, supersedes the earlier decisions on its screenshots, and queues a new job. Only a complete build, or a failed one whose upload had finished, can be re-run.
 - **`complete`.** Compared. The conclusion is set, and the build can be reviewed.
 - **`error`.** Processing failed after all its attempts, or the upload never finished (the build stopped receiving files and the [stalled-builds sweep](/reference/background-jobs/#sweeps) failed it). The message says which; Insights groups failures by those messages.
 - **`expired`.** Retention deleted its screenshots. See [Retention and garbage collection](/self-hosting/retention-and-gc/).
@@ -66,8 +66,10 @@ A build with no changes has no screenshots to decide. In a project that doesn't 
 The worker sets a build's review status when it finishes processing in three cases, with no person involved:
 
 - **Default branch.** A build on the default branch (not from a pull request) with changes becomes **approved** when the project approves default-branch builds automatically, there was a baseline to compare with, and no screenshot couldn't be read. Its screenshots are recorded as approved automatically, shown with the grey <StatusChip status="auto-approved" glyph /> glyph and counted as Auto-approved in Insights.
-- **A re-run of a decided commit.** If the same commit's exact screenshots were approved before, the new build is approved. If they were rejected, the rejection and its reasons carry over. An approved re-run is not carried over when a screenshot couldn't be read.
+- **The same screenshots as a build someone decided.** A new build of the same commit or the same pull request takes over a person's decision when its screenshots are identical: a CI re-run, a rebase, a push that changes nothing to see, or a [merge queue's](/ci/github-actions/#merge-queues) commit. An approval and a rejection with its reasons both carry over. Each screenshot must be compared with the same baseline and with the same result as the person saw. If the baseline or the ignore regions changed, or someone rejected or took back a decision since, the build waits for a person. An approval isn't carried over when a screenshot couldn't be read, and automatic approvals never are.
 - **No changes.** A build with no changes is not approved by a review at all: nothing is asked of anyone. Whether it passes the gate on its own is the project's **Approve builds with no changes automatically** setting.
+
+Changing, undoing or re-running a decision reopens the builds that took it over, except builds of the default branch: their change is already merged, so they and the baseline stay as they are.
 
 A project's first build never gets automatic approval, since it has no baseline: everything in it is added and someone reviews it once.
 

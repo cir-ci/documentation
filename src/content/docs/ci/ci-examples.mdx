@@ -87,7 +87,7 @@ steps:
   - run: npx @circi/cli upload ./screenshots --shard ${{ matrix.shard }}/4 --wait
 ```
 
-Every job uploads its own screenshots; CirCI joins them into one build and processes it when the fourth arrives. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. A re-run of the workflow is a new attempt and starts a new build.
+Every job uploads its own screenshots; CirCI joins them into one build and processes it when the fourth arrives. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. On GitHub Actions and CircleCI a re-run starts a new build, so re-run every shard, not only the failed ones ([Sharding](/ci/cli/#sharding)).
 
 ## Several builds per commit
 
@@ -100,7 +100,7 @@ Every job uploads its own screenshots; CirCI joins them into one build and proce
 
 ## Override what's detected
 
-`CIRCI_COMMIT`, `CIRCI_BRANCH`, `CIRCI_PR_NUMBER` and `CIRCI_BASE_BRANCH` replace what is detected. `CIRCI_PARALLEL_NONCE` ties shards together when the CI isn't recognized.
+`CIRCI_COMMIT`, `CIRCI_BRANCH`, `CIRCI_PR_NUMBER` and `CIRCI_BASE_BRANCH` replace what is detected. Set `CIRCI_BRANCH` when a GitHub job that [another event started](/ci/github-actions/#jobs-started-by-other-events) takes screenshots of the default branch. `CIRCI_PARALLEL_NONCE` ties shards together when the CI isn't recognized.
 
 ## Exit codes
 

@@ -11,7 +11,7 @@ CirCI's tests run in four kinds of project, each with its own command. This page
 
 | Kind | Where | Runs in |
 |---|---|---|
-| Node logic and server tests | `apps/{server,worker}/test`, `packages/*/test`, `apps/web/test` (`*.test.ts`) | Node, with real migrations on PGlite (no Docker) |
+| Node logic and server tests | `apps/{server,worker}/test`, `packages/*/test`, `apps/web/test` (`*.test.ts`) | Node. Database tests use a real Postgres with the real migrations: a container Testcontainers starts (needs Docker), or the server in `CIRCI_TEST_DATABASE_URL` |
 | Component tests | `*.browser.test.tsx` | Headless Chromium through Vitest browser mode |
 | Design system visual tests | `packages/ui/visual` | `pnpm test:visual`, uploaded to a CirCI instance if configured |
 | End to end | `e2e/` | The real Docker stack: Postgres, LocalStack S3, Mailpit, the built image |
@@ -22,7 +22,7 @@ CirCI's tests run in four kinds of project, each with its own command. This page
 | --- | --- |
 | A rule in `packages/core`, a helper in `lib/` or an `api.ts` | A `*.test.ts` in the package's `test/` folder |
 | A route | A server route test with `buildServer` and `app.inject` |
-| A service or repository | A test under `packages/services/test/` or `packages/db/test/`, on PGlite |
+| A service or repository | A test under `packages/services/test/` or `packages/db/test/`, on Postgres |
 | A component or a page | A `*.browser.test.tsx` |
 | A bug only the real stack finds | A regression test in its owning package, and an end-to-end test if it needs the stack |
 
@@ -44,6 +44,8 @@ pnpm test:terraform        # deploy/terraform's `terraform test`, a mocked Docke
 ```
 
 With Turborepo, each test project is its own cached root task (`//#test:node`, `//#test:ui`, `//#test:web-browser`, `//#e2e:api`, `//#e2e:browser`), so `pnpm gate` only reruns what its inputs changed. The two browser tasks each take a quarter of the cores, and a browser test gets one retry for the runner's own lost-frame errors; a retried test still shows in the report.
+
+The live S3 storage tests run only with an S3 server: `CIRCI_TEST_S3_ENDPOINT=http://localhost:9000 pnpm --filter @circi/storage test`, with `deploy/docker-compose.s3.yml` up.
 
 ## Rules
 

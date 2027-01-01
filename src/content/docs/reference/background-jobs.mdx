@@ -17,8 +17,8 @@ A service queues a job in the same database transaction as the change that needs
 
 | Queue | Job | Queued when | Attempts |
 |---|---|---|---|
-| `process-build` | Compare a build against its baseline, write diffs and thumbnails, set the conclusion | The last shard of a build finishes uploading; a re-run of a build | 5 |
-| `git-notify` | Create or update the check run, commit status and pull request comment on the git host | A build is finalized, finishes processing, is reviewed, fails or is re-run; a commit's sites change | 5 |
+| `process-build` | Compare a build against its baseline, write diffs and thumbnails, set the conclusion | The last shard of a build finishes uploading; a re-run of a build | 5, or up to 24 in an outage |
+| `git-notify` | Create or update the check run, commit status and pull request comment on the git host | A build is finalized, finishes processing, is reviewed, fails or is re-run; a commit's sites change | 5, or up to 24 in an outage |
 | `webhook` | Deliver one event to one webhook | An event a webhook subscribes to happens | 8 (a **Send test** is tried once) |
 | `notification-email` | Email, then web push, for one [notification](/reference/notifications/) | A notification that has an email or push to send | 5 |
 | `integration-event` | Hand one event to one integration, such as a Slack message | An event happens that an integration's mapping handles | 5 |
@@ -48,6 +48,8 @@ A lane claims one job at a time with `FOR UPDATE SKIP LOCKED`, so several lanes 
 - **Lease.** Claiming a job locks it for 10 minutes, and the worker extends the lock every third of that while the job runs (a heartbeat). If the worker dies or stalls, the lock expires and another worker claims the job again.
 - **Fencing.** Each claim counts as an attempt and increments the job's attempt number. A worker that kept running past its lease holds an old number, so its completion or failure is ignored and the newer claim decides.
 - **Retry.** A job that throws is retried after a doubling wait: 2 seconds, 4, 8, and so on, up to 5 minutes (`JOB_RETRY_BASE_SECONDS`, `JOB_RETRY_MAX_SECONDS`), until it has used its attempts. Then it is marked failed and stays in the table.
+- **Outages.** When `process-build` or `git-notify` fails because something it needs is down (storage, the database, the git host), it gets up to 24 attempts. With the default waits that is over an hour, and a build can stay **Processing** that long.
+- **Asked to wait.** When a git host or Slack answers with a `Retry-After` or a rate limit, the next attempt waits at least that long, up to 65 minutes.
 - **Lost workers.** A job whose lease expired with all its attempts used is never claimed again. A sweep marks it failed ("lease expired too many times") and runs the same give-up step as a normal last failure.
 - **Idle workers.** An idle lane sleeps until a job is queued, a retry falls due, or the poll interval passes (5 seconds with the `NOTIFY` listener, 1 second without). A delayed or retried job wakes an idle worker at the time it is due.
 
@@ -60,6 +62,7 @@ Beside the queue, every worker process runs interval sweeps. Each sweep takes a 
 | `stalled-builds` | 5 minutes | Fails builds that were still uploading after `UPLOAD_TIMEOUT_MINUTES` (default 60; 0 turns it off) |
 | `retention` | 6 hours | One [retention and garbage-collection](/self-hosting/retention-and-gc/) pass: deleted workspaces past 30 days, expired builds and sites, expired undo records, unreferenced files; files must be unused for `GC_GRACE_HOURS` (default 24) first |
 | `review` | 5 minutes | Notifies reviewers of review requests that passed their due time, once each |
+| `stale-checks` | 5 minutes | Reports builds again whose check on the git host doesn't show their current state |
 | `triage-assign` | 5 minutes | Gives triage items nobody has to the person on triage, for projects that turned it on |
 | `expired-leases` | 30 seconds | Fails jobs whose lease expired with no attempts left |
 | `prune-jobs` | 1 hour | Deletes done and failed jobs older than `JOB_RETENTION_DAYS` (default 14; 0 keeps them) |
@@ -89,7 +92,7 @@ The upload timeout, garbage-collection grace period, job retention and webhook t
 | Retrying, with an attempt count | The job is failing and backing off: look at the worker log, whose line says which job and why |
 | Failed is above 0 | A job used all its attempts. It stays until pruned, and no command retries it |
 
-Failed jobs aren't re-run from the dashboard or the admin CLI. A failed `process-build` has already marked its build as **Failed**: upload the build again, or use **Re-run comparison** in [Triage](/review/triage-and-flaky-screenshots/) or `/circi rerun` on a pull request to queue a new job. Webhook and notification failures are lost for that event; the webhook delivery history shows them.
+Failed jobs aren't re-run from the dashboard or the admin CLI. A failed `process-build` has already marked its build as **Failed**: upload the build again, or use **Re-run comparison** in [Triage](/review/triage-and-flaky-screenshots/) or `/circi rerun` on a pull request to queue a new job. A build whose upload never finished can't be re-run: run the CI job again. Webhook and notification failures are lost for that event; the webhook delivery history shows them.
 
 <Aside type="note">
 The worker logs every job as it ends ("build processed", "build processing failed, will retry", "build processing failed for good"), with the job ID and the error. The log is where to look first.

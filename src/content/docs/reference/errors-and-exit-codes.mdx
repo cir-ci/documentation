@@ -16,7 +16,7 @@ A CI job sees a failure in two places: the exit code of `circi upload`, and the 
 | Command | Code | Meaning |
 |---|---|---|
 | `circi upload` | `0` | The upload succeeded. With `--wait`: the build passed, or the git host's check is the merge gate and the job doesn't fail on changes. |
-| | `1` | With `--wait`: visual changes need review and this job is the gate. Approve them in the dashboard, then re-run the job. |
+| | `1` | With `--wait`: visual changes need review and this job is the gate. Approve them in the dashboard, then re-run the job ([every shard](/ci/cli/#sharding) of a sharded run). |
 | | `2` | An error. Bad flags or setup, the server couldn't be reached, the build failed to process or had screenshots it couldn't read in a project that blocks merges, or `--wait` timed out. |
 | `circi site upload`, `circi storybook upload` | `0` / `2` | Done, or an error (printed as one line). |
 
@@ -24,7 +24,7 @@ An error before the upload finishes (code `2`) comes with a line `error: <messag
 
 A build that failed to process or that holds unreadable screenshots exits `2` only when the project blocks merges. In a project that doesn't, the job exits `0` and prints a `warning:` line. The server's reason is printed either way. See [How a build flows](/introduction/how-a-build-flows/#couldnt-read).
 
-With `--wait`, a build whose result is `pending` is polled until it isn't, first every 0.5 seconds and then every 2 seconds at most, until `--timeout` (default 600 seconds). If the server can't be reached while waiting, the CLI prints `warning: <reason>; still waiting` once and keeps polling until the timeout.
+With `--wait`, a build whose result is `pending` is polled until it isn't, first every 0.5 seconds and then every 2 seconds at most, until `--timeout` (default 600 seconds). In a sharded run that time starts once every shard is in; until then the job waits up to 30 minutes for the others, or `--timeout` if that's longer. If the server can't be reached while waiting, the CLI prints `warning: <reason>; still waiting` once and keeps polling until the timeout.
 
 ## CLI messages
 
@@ -143,6 +143,11 @@ The server asked for a file the CLI didn't offer. Report it.
 
 Not an error: finalizing reported missing files and the CLI sent them again once. If finalizing then fails again, the message is the server's.
 </RefItem>
+<RefItem>
+<Fragment slot="term">`Build #12 already has every shard's screenshots, and this shard's differ from the ones it sent before. …`</Fragment>
+
+A retried shard can't replace screenshots of a complete build. Start a new pipeline, with every shard.
+</RefItem>
 </RefList>
 
 Every API call is retried up to 4 times in all, with waits of about 0.5, 1 and 2 seconds (each scaled by a random 50 to 100 percent), after a network failure, a `429` or any `5xx` answer. A request times out after 30 seconds, and a file or site upload after 2 minutes. `400`, `401`, `403`, `404`, `409`, `413`, `415` and `422` aren't retried: they won't change. Every call the CLI makes is safe to repeat.
@@ -154,6 +159,11 @@ Every API call is retried up to 4 times in all, with waits of about 0.5, 1 and 2
 <Fragment slot="term">`error: timed out waiting for the build to be processed`</Fragment>
 
 `--timeout` ran out. Exit `2`. The build keeps processing; look at it in the dashboard, or raise `--timeout`.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`error: timed out waiting for the other shards of build #12: their jobs failed, or are still running.`</Fragment>
+
+Not every shard arrived. Exit `2`. The same line says what to do: on GitHub Actions and CircleCI re-run every shard, elsewhere check the other jobs and then re-run this one.
 </RefItem>
 <RefItem>
 <Fragment slot="term">`error: Build #12 failed to process: <reason>`</Fragment>
@@ -168,7 +178,7 @@ A screenshot couldn't be read, for example because it isn't a valid PNG. One lin
 <RefItem>
 <Fragment slot="term">`Review the changes at <url>` and `After approving, re-run this job to unblock the merge: <job url>`</Fragment>
 
-Exit `1`. The job is the gate.
+Exit `1`. The job is the gate. In a sharded run on GitHub Actions or CircleCI it says to re-run every shard instead.
 </RefItem>
 <RefItem>
 <Fragment slot="term">`warning: <text>` after the summary</Fragment>
@@ -178,6 +188,48 @@ The build passes, but something needs a look; for example merges aren't blocked 
 </RefList>
 
 The summary line reads `<outcome>: N changed, N added, N removed, N unchanged`, with `, N couldn't be read` when some are unreadable. The outcomes are listed in the [CI API reference](/reference/ci-api/#get-v1buildsidstatus).
+
+### From the plugins
+
+The Vitest, Cypress and Storybook plugins start their lines with `[circi]`.
+
+<RefList>
+<RefItem>
+<Fragment slot="term">`[circi] error: wait is set, but there is no CirCI to ask: set CIRCI_API_URL and CIRCI_TOKEN`</Fragment>
+
+A CI run with `wait` and no token or address fails. Set them, or leave `wait` off where the job can't have them.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`[circi] error: wait is set, but the run took no screenshots`</Fragment>
+
+The run fails. Check that the tests that take screenshots ran.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`[circi] skipped: …`</Fragment>
+
+Nothing was uploaded and the run isn't affected. The line says why.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`[circi] nothing uploaded: tests failed, …` or `… the run was interrupted, …`</Fragment>
+
+Vitest and Cypress upload only when the tests passed, unless `uploadOnFailure` is set.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`[circi] this is shard 2 of 4: the build can't finish without it. …`</Fragment>
+
+This shard sent nothing. Fix it, then re-run every shard.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`[circi] 3 images in the folder aren't from this run and will be uploaded too: <dir>`</Fragment>
+
+The folder holds images of your own or of an earlier run. Delete them, or give `dir` a folder of its own.
+</RefItem>
+<RefItem>
+<Fragment slot="term">`The screenshots "<a>" and "<b>" would both be saved as <file>, …`</Fragment>
+
+Two names come out as the same file. Give one a name that differs in its letters or digits.
+</RefItem>
+</RefList>
 
 ### Git history warnings
 

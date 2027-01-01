@@ -43,6 +43,7 @@ Creates a build, or joins the shard of one, and says which files to send. Answer
 | `name` | No | The build name. Letters, digits, `.`, `_`, `-`, starting with a letter or digit, at most 64 characters. Default `default`. Each name has its own baselines. |
 | `branch`, `baseBranch` | No | Up to 255 characters each; `null` allowed. |
 | `prNumber` | No | A positive integer, or `null`. |
+| `fromFork` | No | `true` when the pull request comes from a fork. A branch named like the project's default branch is then stored as `fork:<branch>`, so the build doesn't count as one of the default branch. |
 | `mergeBaseSha` | No | The commit where the branch left the base branch. |
 | `ancestorShas` | No | Commits from the head backward, used to find the baseline. At most 2,000. |
 | `ancestryStatus` | No | `ok`, `missing` or `truncated`. When left out it is `ok` if `ancestorShas` isn't empty, otherwise `missing`. |

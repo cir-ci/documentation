@@ -179,7 +179,7 @@ The build ID doesn't belong to this project's token.
 <RefItem>
 <Fragment slot="term">The build stays in **Uploading** and then fails: `Timed out waiting for N of M shard(s): shard 3. The CI job(s) that should have uploaded them probably failed or never ran.`</Fragment>
 
-A shard never arrived. After `UPLOAD_TIMEOUT_MINUTES` (default 60) the build fails and names the missing shards. Re-run the failed job. A build whose job stopped early says `The upload never finished: the CI job stopped before sending the screenshot list.`
+A shard never arrived. After `UPLOAD_TIMEOUT_MINUTES` (default 60) the build fails and names the missing shards. Run every shard again, in a new pipeline on GitLab and Buildkite: this build can't be re-run, because part of it is missing. A build whose job stopped early says `The upload never finished: the CI job stopped before sending the screenshot list.`
 </RefItem>
 </RefList>
 
@@ -219,7 +219,7 @@ A typed site, such as a Storybook, needs its entry file at the root of the folde
 <RefItem>
 <Fragment slot="term">A build stays **Processing**</Fragment>
 
-The worker isn't running or is busy. `circi serve` runs only HTTP: a split install needs a `circi worker` too (`circi all` runs both). Look at **Background jobs** on **Instance** › **Health**: the oldest waiting job keeps getting older, and the log shows `could not claim a job` if the worker can't read the queue. See [Scaling the worker](/self-hosting/scaling-the-worker/).
+The worker isn't running or is busy, or storage is down: a build is retried for over an hour while the outage lasts. `circi serve` runs only HTTP: a split install needs a `circi worker` too (`circi all` runs both). Look at **Background jobs** on **Instance** › **Health**: the oldest waiting job keeps getting older, and the log shows `could not claim a job` if the worker can't read the queue. See [Scaling the worker](/self-hosting/scaling-the-worker/).
 </RefItem>
 <RefItem>
 <Fragment slot="term">**N screenshots couldn't be read** and `--wait` exits `2`</Fragment>
@@ -259,7 +259,7 @@ The project isn't linked to a repository. A job for an unlinked project is skipp
 <RefItem>
 <Fragment slot="term">The integration shows **Needs attention**</Fragment>
 
-The host removed the installation or rejected the token. Nothing is queued for it until you reconnect or reinstall. See [Integrations](/integrations/overview/).
+The integration's page says why. The host removed the installation or rejected the token: nothing is queued for it until you reconnect or reinstall. Or its server is on a private network: add the host it names to `WEBHOOK_ALLOWED_PRIVATE_HOSTS` and restart. See [Integrations](/integrations/overview/).
 </RefItem>
 <RefItem>
 <Fragment slot="term">Commands such as `/circi approve` do nothing</Fragment>
@@ -269,7 +269,7 @@ The commenter's host account must belong to exactly one member of the workspace.
 <RefItem>
 <Fragment slot="term">The webhook from the host is refused</Fragment>
 
-The signature or token didn't verify: GitHub's secret is the App's; GitLab's and Bitbucket's are shown on the integration's page.
+The signature or token didn't verify: GitHub's secret is the App's. GitLab and Bitbucket integrations each have their own address and secret, shown on the integration's page: use the two together.
 </RefItem>
 </RefList>
 
@@ -281,7 +281,7 @@ Each host has its own table of symptoms: [GitHub](/integrations/github/), [GitLa
 <RefItem>
 <Fragment slot="term">A delivery shows `The address is on a private network`</Fragment>
 
-A webhook can't point at `localhost` or a private network by default. Use a public address, or set `WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true`.
+A webhook can't point at `localhost` or a private network by default. Use a public address, or list the host in `WEBHOOK_ALLOWED_PRIVATE_HOSTS` and restart. See [Address rules](/integrations/webhooks/#allow-hosts-on-your-own-network).
 </RefItem>
 <RefItem>
 <Fragment slot="term">Deliveries time out</Fragment>

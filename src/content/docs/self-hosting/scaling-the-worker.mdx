@@ -61,14 +61,14 @@ Several servers can run behind one proxy: they share everything through Postgres
 
 - A worker runs jobs in three parallel lanes. Two take builds first. The third, the light lane, never takes a build, so a webhook or an email doesn't wait behind image work. These counts are built in; there is no environment variable for them.
 - A queued job wakes the worker through Postgres `LISTEN/NOTIFY`. When the notification connection is down, or for a missed one, polling finds jobs (every 5 seconds with a listener, 1 second without).
-- A failed job is retried with a doubling wait.
+- A failed job is retried with a doubling wait. While storage, the database or a git host is down, builds and merge checks are retried for over an hour. See [Background jobs](/reference/background-jobs/#leases-and-retries).
 
 <SettingCard name="JOB_RETRY_BASE_SECONDS" defaultValue="2" type="seconds">
 The first wait before a retry. It doubles each time.
 </SettingCard>
 
 <SettingCard name="JOB_RETRY_MAX_SECONDS" defaultValue="300" type="seconds">
-The longest wait between retries.
+The longest wait between retries. A lower value also shortens how long an outage is waited out.
 </SettingCard>
 
 ## What to tune

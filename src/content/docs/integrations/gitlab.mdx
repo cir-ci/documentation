@@ -33,17 +33,32 @@ An owner or admin of the workspace does this under **Workspace settings** › **
 
 </Steps>
 
-A GitLab user on a given server can be connected in one workspace only. Connecting again with a new token replaces the credentials and clears a "needs attention" flag. A self-managed address must be public unless the instance sets `WEBHOOK_ALLOW_PRIVATE_ADDRESSES` (see [Environment variables](/reference/environment-variables/)).
+A GitLab user on a given server can be connected in one workspace only. Connecting again with a new token replaces the credentials and clears a "needs attention" flag. A self-managed GitLab on a private network has to be listed in `WEBHOOK_ALLOWED_PRIVATE_HOSTS` on the server (see [Address rules](/integrations/webhooks/#allow-hosts-on-your-own-network)). Use its final address: redirects aren't followed.
 
 ### Add the webhook on GitLab
 
-CirCI only learns about merge requests and notes if GitLab calls it. On the GitLab integration's page, owners and admins see the address and the secret to use. In each GitLab project (or group) open **Settings** › **Webhooks** and add:
+CirCI only learns about merge requests and notes if GitLab calls it. Each integration has its own address and its own random secret, and what arrives there counts for that integration's projects only. Owners and admins see both on the integration's page. In each GitLab project (or group) open **Settings** › **Webhooks** and add:
 
-- **URL**: `PUBLIC_URL/webhooks/gitlab` (the alias `PUBLIC_URL/api/integrations/gitlab/webhook` also works).
-- **Secret token**: the secret shown on the integration's page. It stays the same unless the instance secret changes.
+- **URL**: the address shown on the integration's page, `PUBLIC_URL/webhooks/gitlab/<integration ID>`.
+- **Secret token**: the secret shown there. It stays the same unless the instance secret changes.
 - **Trigger events**: merge request events and comments.
 
 GitLab sends the secret in the `X-Gitlab-Token` header. CirCI refuses deliveries without it.
+
+### Switch from the old address
+
+Webhooks set up before server 0.3.0 use the address `PUBLIC_URL/webhooks/gitlab`. They keep working until you change them, and the **Integrations** page says how many are left to change, for example "3 webhooks to change". For each one:
+
+<Steps>
+
+1. Open the integration's page. It lists the repositories to change, with the new address and secret.
+2. In GitLab, edit the repository's webhook and put both on it.
+
+</Steps>
+
+A repository leaves the list after its next merge request or `/circi` command. From then on the old address no longer works for it.
+
+Until you switch, CirCI reads the merge request or comment a webhook mentions from GitLab with the integration's token and acts on what it finds. So the token must be able to read merge requests and their comments, and a `/circi` command counts only if its comment is at most 15 minutes old.
 
 ### Link a project to a GitLab project
 
@@ -103,7 +118,7 @@ Pass `--gate status` to make GitLab's status the gate when the instance has no G
 | Connect fails with a message | The address isn't a GitLab server, the token was rejected, or it lacks the `api` scope. Create a new token with `api` |
 | Statuses appear but commands do nothing | The webhook isn't added, or its secret token doesn't match the one on the integration's page. Check **Recent events** on GitLab's webhook page |
 | Commands get a thumbs-down and the help note | Read the note: it names the reason. If it says it can't tell who you are, link GitLab in **Profile** |
-| The integration shows **needs attention** | GitLab rejected the token. Connect again with a new token |
+| The integration shows **needs attention** | The page says why. GitLab rejected the token: connect again with a new one. The server is on a private network: an operator adds the host it names to `WEBHOOK_ALLOWED_PRIVATE_HOSTS`. The token can't read a merge request: give it access, or [switch the webhook](#switch-from-the-old-address) |
 | A closed merge request still has review requests | Not handled: nothing happens when a merge request is closed |
 
 ## What the webhook handles
