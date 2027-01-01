@@ -37,7 +37,7 @@ import { Aside, Steps } from '@astrojs/starlight/components'
 
    ```sh
    npx storybook build
-   npx circi-storybook upload --wait
+   npx @circi/storybook upload --wait
    ```
 
    `--build` runs `storybook build` for you instead. Without the token or the address, the screenshots are written to `.circi/screenshots/storybook` and nothing is uploaded, so you can look at them locally. On CI, `--wait` then exits `2` ([`--wait`](#--wait-makes-the-run-a-gate)).
@@ -82,7 +82,7 @@ A viewport the story chose with Storybook's Viewport addon (`globals.viewport`, 
 
 ## Options
 
-All optional. In `circi({ … })` they are `circi.Options`; `circi-storybook upload` takes each as a flag, which overrides the config.
+All optional. In `circi({ … })` they are `circi.Options`; `npx @circi/storybook upload` takes each as a flag, which overrides the config.
 
 | Option | Flag | What it does |
 |---|---|---|

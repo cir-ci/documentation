@@ -112,7 +112,7 @@ Add `circi({ name: 'storybook', viewports: ['1280x720'] })` to `addons` in `.sto
 
 ```sh
 npx storybook build
-npx circi-storybook upload --wait
+npx @circi/storybook upload --wait
 ```
 
 Percy's per-story `percy` parameter has a CirCI counterpart, `parameters.circi`: `skip`, `viewports`, `selector`, `padding` and `delay`. See [Storybook](/ci/storybook/).

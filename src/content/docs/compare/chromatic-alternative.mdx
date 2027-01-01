@@ -55,7 +55,7 @@ There's no import from Chromatic and no compatible API: Chromatic's CLI, action 
 
    | You use | Replace it with |
    |---|---|
-   | Storybook with `chromaui/action` or `npx chromatic` | [`@circi/storybook`](/ci/storybook/): add `circi()` to `.storybook/main.ts`, then run `npx storybook build` and `npx circi-storybook upload --wait` |
+   | Storybook with `chromaui/action` or `npx chromatic` | [`@circi/storybook`](/ci/storybook/): add `circi()` to `.storybook/main.ts`, then run `npx storybook build` and `npx @circi/storybook upload --wait` |
    | Chromatic for Playwright | Keep Playwright, write screenshots to a folder, and upload them with `npx @circi/cli upload ./screenshots --wait` or the [`cir-ci/action`](/ci/github-actions/) step ([Playwright](/ci/playwright/)) |
    | Chromatic for Cypress | [`@circi/cypress`](/ci/cypress/): add the plugin, import its support file, and take named screenshots with `cy.screenshot('name')` |
    | Chromatic for Vitest | [`@circi/vitest`](/ci/vitest/): add the plugin and capture with Vitest's `toMatchScreenshot` |
@@ -68,7 +68,7 @@ There's no import from Chromatic and no compatible API: Chromatic's CLI, action 
 
 6. **Turn on the pull request check.** Link the project to its repository, and require the `CirCI / <build name>` check in your branch rules instead of Chromatic's ([GitHub](/integrations/github/), [GitLab](/integrations/gitlab/), [Bitbucket](/integrations/bitbucket/)).
 
-7. **Host the built Storybook, if you published it with Chromatic.** `npx circi-storybook upload --site` also uploads the built Storybook as a [hosted site](/dashboard/hosted-sites/), behind sign-in, with an address per commit and per branch. Your instance needs a sites domain for this ([Site domains](/self-hosting/site-domains/)).
+7. **Host the built Storybook, if you published it with Chromatic.** `npx @circi/storybook upload --site` also uploads the built Storybook as a [hosted site](/dashboard/hosted-sites/), behind sign-in, with an address per commit and per branch. Your instance needs a sites domain for this ([Site domains](/self-hosting/site-domains/)).
 
 </Steps>
 
@@ -96,7 +96,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx storybook build
-      - run: npx circi-storybook upload --wait --site
+      - run: npx @circi/storybook upload --wait --site
         env:
           CIRCI_TOKEN: ${{ secrets.CIRCI_TOKEN }}
           CIRCI_API_URL: ${{ vars.CIRCI_API_URL }}

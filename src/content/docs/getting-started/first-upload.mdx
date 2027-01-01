@@ -23,14 +23,14 @@ You need three things: a folder of PNG screenshots (any test tool will do; Playw
 
 2. Upload the folder and wait for the result.
 
-   <CopyCommand client:visible command="npx circi upload ./screenshots --wait" />
+   <CopyCommand client:visible command="npx @circi/cli upload ./screenshots --wait" />
 
 3. Open the project in the dashboard. The build is there, with its screenshots counted by state.
 
 </Steps>
 
 <Aside type="note">
-`npx circi` runs the CLI package, `@circi/cli`, so your CI must be able to install it. Otherwise build it from the repository (`pnpm build`) and run `packages/cli/dist/main.mjs`.
+`npx @circi/cli` downloads the CLI from npm, so your CI must be able to reach it. Otherwise build it from the repository (`pnpm build`) and run `packages/cli/dist/main.mjs`.
 </Aside>
 
 ## What the CLI does
