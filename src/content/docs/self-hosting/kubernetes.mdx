@@ -63,7 +63,7 @@ Every CirCI setting has the name and the place it has in the [Terraform module](
 | `vapid` | `public_key`, `subject` |
 | `sites` | `host` (without `caddy`), `max_mb` |
 | `jobs` | `upload_timeout_minutes`, `gc_grace_hours`, `retention_days`, `retry_base_seconds`, `retry_max_seconds` |
-| `webhooks` | `timeout_seconds`, `allow_private_addresses` |
+| `webhooks` | `timeout_seconds`, `allow_private_addresses`, `allowed_private_hosts` |
 | `tuning` | `database_pool_max`, `diff_engine`, `diff_threads`, `live_max_streams` |
 | `database` | `host`, `port`, `name`, `user`, `tls`, `ca_certificate`, and the chart's `existing_ca_config_map` |
 | `caddy` | `enabled`, `dashboard_host`, `sites_host`, `aws_region`, and the chart's `image`, `serviceAccount`, `service`, `persistence`, `resources`, `nodeSelector`, `tolerations`, `affinity`, `podAnnotations` |

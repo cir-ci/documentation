@@ -27,7 +27,7 @@ Uploads a directory of PNG screenshots as a build.
 | `--nonce <id>` | Ties the shards of one parallel build together. Default: the CI job's run ID. |
 | `--gate <mode>` | Who blocks the merge: `status` (the git host's check; exit 0 on unreviewed changes) or `exit-code` (this job). Default: decided by the server from the project's settings. |
 | `--author <login>` | Who made the change (their login on the git host). Default: the CI actor (for example `GITHUB_ACTOR`). |
-| `--timeout <seconds>` | How long `--wait` waits (default 600). |
+| `--timeout <seconds>` | How long `--wait` waits for the result once every shard is in (default 600). See [Sharding](#sharding). |
 | `--api-url <url>` | CirCI address. Default: `CIRCI_API_URL`. |
 | `--no-fetch` | Don't run `git fetch` to complete a shallow history. |
 | `--json` | Print the result as JSON (progress goes to stderr). |
@@ -53,11 +53,15 @@ Global: `--debug` prints the stack trace of an unexpected error (or set `DEBUG=1
 | `CIRCI_PARALLEL_NONCE` | Ties shards together when the CI isn't recognized. |
 | `DEBUG=1` | Stack traces. |
 
+`CIRCI_BRANCH` is needed when a GitHub job that [another event started](/ci/github-actions/#jobs-started-by-other-events) takes screenshots of the default branch.
+
 CI detection covers GitHub Actions (for pull requests the head SHA from the event payload, not the merge commit), Gitea and Forgejo Actions, GitLab CI (merge request pipelines too), Bitbucket Pipelines, CircleCI, Buildkite, Jenkins and Azure Pipelines. For Jenkins, pass the pull request yourself unless you use the multibranch plugin (`CHANGE_ID`, `BRANCH_NAME`, `CHANGE_TARGET` are read).
+
+The CLI also tells the server when a pull request comes from a fork, on every one of these except Bitbucket Pipelines, which doesn't say.
 
 ### Git history
 
-The CLI collects the commit history CirCI needs to pick the baseline, from the **head commit**, never from `HEAD` (CI checkouts often sit on a synthetic merge commit).
+The CLI collects the commit history CirCI needs to pick the baseline, from the **head commit**. CI often tests the pull request merged into its base: GitHub's default checkout for `pull_request`, GitLab's merged results pipelines and merge trains. The CLI sees that and compares with the base commit that was merged in, so changes that came from the base don't show up as yours. If the job checks out the pull request's own commit, the comparison is with the point where the branch left its base.
 
 - Shallow checkouts are fine: it fetches the base branch and just enough history (and deepens up to 2,000 commits if needed). A full fetch is faster for large repositories.
 - In a full clone it never changes the repository's history; only an already shallow checkout is deepened.
@@ -65,15 +69,20 @@ The CLI collects the commit history CirCI needs to pick the baseline, from the *
 
 ### Sharding
 
-`--shard 2/4` uploads shard 2 of 4. Every job uploads its own screenshots; CirCI joins them into one build (they share the run's ID) and processes it when the fourth arrives. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. A re-run of the whole workflow is a new attempt and starts a new build. Vitest's `--shard` is picked up automatically by the [Vitest plugin](/ci/vitest/).
+`--shard 2/4` uploads shard 2 of 4. Every job uploads its own screenshots; CirCI joins them into one build (they share the run's ID) and processes it when the fourth arrives. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. Vitest's `--shard` is picked up automatically by the [Vitest plugin](/ci/vitest/).
+
+- **A shard with no screenshots** still reports in, so the build can complete.
+- **`--wait`** first waits for the other shards, up to 30 minutes or `--timeout` if that's longer. `--timeout` counts from when all of them are in. If one never comes, the job exits `2`.
+- **Re-running on GitHub Actions and CircleCI** starts a new build, so re-run every shard, not only the failed ones. That goes for a job that waits for approval too.
+- **Re-running elsewhere** (GitLab's **Retry**, for example) adds the shard to the same build. Once the build has every shard, a retried one can only send the same screenshots again. If they differ, start a new pipeline.
 
 ### `--wait` and exit codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Uploaded. With `--wait`: the build passed, or the git host's check is the merge gate. |
-| `1` | With `--wait`: visual changes need review and this job is the gate. Approve them in the dashboard, then re-run the job. |
-| `2` | An error: bad flags or setup, the server couldn't be reached, the build failed to process (the server's reason is printed), screenshots couldn't be read (see below), or `--wait` timed out. |
+| `1` | With `--wait`: visual changes need review and this job is the gate. Approve them in the dashboard, then re-run the job ([every shard](#sharding) of a sharded run). |
+| `2` | An error: bad flags or setup, the server couldn't be reached, the build failed to process (the server's reason is printed), screenshots couldn't be read (see below), or `--wait` timed out waiting for the result or for the other shards. |
 
 `--wait` names each screenshot the server couldn't read and why. Whether that exits `2` or `0` is explained in [How a build flows](/introduction/how-a-build-flows/#couldnt-read).
 

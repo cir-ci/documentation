@@ -59,14 +59,15 @@ Screenshots, diffs and thumbnails are stored by the SHA-256 of their content.
 
 ## Requests CirCI makes on its own
 
-Webhook receivers and a workspace's single sign-on issuer are addresses a person typed, and the server will call them. To keep that from reaching the server's own network:
+Webhook receivers, a GitLab server, a Jira site, a workspace's single sign-on issuer and a browser's push service are addresses that come from people, and the server calls them. To keep that from reaching the server's own network:
 
 - The address must be `http` or `https` with no username or password, and a public one: not an IP in a loopback, private, link-local (cloud metadata), shared, multicast or reserved range (IPv6 forms, including IPv4 inside IPv6, included), and not `localhost` or a name ending in `.localhost`, `.local`, `.internal`, `.lan` or `.home.arpa`, or a name without a dot.
-- A webhook's name is resolved again at delivery, because a name can point somewhere else later. A delivery to a private address is skipped and recorded.
-- Redirects aren't followed, so a signed body can't be sent somewhere that wasn't configured. A delivery times out after 10 seconds.
-- A workspace single sign-on issuer must be `https`, and is checked when saved.
+- A name is checked each time it's looked up, because it can point somewhere else later. A webhook delivery to a private address is skipped and recorded.
+- Redirects aren't followed.
+- An answer may be at most 10 MB and take at most 30 seconds. A webhook delivery times out after `WEBHOOK_TIMEOUT_SECONDS` (default 10), and only its status is read.
+- A workspace single sign-on issuer must be `https`, and is checked when saved and at every sign-in.
 
-`WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true` lifts the address rules for both, for receivers on your own network. It applies to every project and workspace on the instance.
+`WEBHOOK_ALLOWED_PRIVATE_HOSTS` names the hosts on your own network that CirCI may call, and `WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true` allows all of them. Both apply to every project and workspace on the instance. See [Address rules](/integrations/webhooks/#allow-hosts-on-your-own-network).
 
 ## Hosted sites
 

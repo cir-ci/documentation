@@ -59,7 +59,8 @@ A project's first build has nothing to compare with, so all its screenshots are 
 
 ## Re-runs and sharding
 
-- A new build for the same project, build name and commit whose screenshots are identical to an already approved build is approved automatically, so "approve, then re-run the CI job" goes green. It never carries over a rejection or a changed screenshot.
-- Parallel jobs upload as shards of one build (`--shard 2/4`). CirCI processes the build when the last shard arrives. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards.
+- A new build of the same commit or pull request with identical screenshots, compared with the same baseline, takes over the decision a person made, so "approve, then re-run the CI job" goes green. That holds for a merge queue's commit too. A rejection carries over as well. See [Build statuses](/reference/build-statuses/#when-nobody-decides).
+- **Re-run comparison** in [Triage](/review/triage-and-flaky-screenshots/) and `/circi rerun` on a pull request compare a build again without a new upload. A decision someone had made on the build no longer counts.
+- Parallel jobs upload as shards of one build (`--shard 2/4`). CirCI processes the build when the last shard arrives. A shard that never arrives fails the build after `UPLOAD_TIMEOUT_MINUTES` (default 60), naming the missing shards. That build can't be compared again, because part of it is missing: run every shard again.
 
 Next: [Key concepts](/introduction/key-concepts/). For the words used here, see the [Glossary](/reference/glossary/); for short answers, the [FAQ](/introduction/faq/).

@@ -50,17 +50,27 @@ import { Aside, Steps } from '@astrojs/starlight/components'
    })
    ```
 
-5. In CI, with the project's token as `CIRCI_TOKEN` and your CirCI address as `CIRCI_API_URL` ([Create a project](/getting-started/create-a-project/)), run `npx cypress run`. The upload happens when the run ends. Without the token or the address the plugin prints `[circi] skipped: set CIRCI_API_URL and CIRCI_TOKEN to upload screenshots` and the run is unaffected.
+5. In CI, with the project's token as `CIRCI_TOKEN` and your CirCI address as `CIRCI_API_URL` ([Create a project](/getting-started/create-a-project/)), run `npx cypress run`. The upload happens when the run ends. Without the token or the address the plugin prints `[circi] skipped: set CIRCI_API_URL and CIRCI_TOKEN to upload screenshots` and the run is unaffected, unless you set [`wait`](#wait-makes-the-run-a-gate).
 
 6. Open the build in the dashboard. The first build has nothing to compare with, so approve every screenshot once ([First review](/getting-started/first-review/)).
 
 </Steps>
 
-Screenshots are named by the spec's path from the project root, then the name you pass: `cypress/e2e/home.cy.ts/home` and `cypress/e2e/home.cy.ts/header`, the way the [Vitest plugin](/ci/vitest/) names its own. Two specs with the same file name in different folders don't collide. Always pass a name, and note that moving or renaming a spec file starts new baselines. A name with nothing usable in it (only punctuation or non-Latin characters, such as `'!!'`) is skipped with a `[circi] skipped screenshot` line, and the test is unaffected. Add `.circi` to `.gitignore`.
+Screenshots are named by the spec's path from the project root, then the name you pass: `cypress/e2e/home.cy.ts/home` and `cypress/e2e/home.cy.ts/header`, the way the [Vitest plugin](/ci/vitest/) names its own. Two specs with the same file name in different folders don't collide. Always pass a name, and note that moving or renaming a spec file starts new baselines. Add `.circi` to `.gitignore`.
+
+Spaces in a name become dashes and punctuation is dropped. Letters of scripts other than Latin stay (`דף הבית 1` is `דף-הבית-1`), but accented Latin letters are dropped (`café` is `caf`). Two different names in one spec that come out as the same file, such as `price: 5` and `price: $5`, fail the run. On macOS and Windows `Button` and `button` are one file too. A retried test takes the same names again, which is fine. A name with nothing usable in it, such as `'!!'`, is skipped with a `[circi] skipped screenshot` line, and the test is unaffected.
 
 ## What is uploaded
 
-Every screenshot a `cypress run` takes with a name, from that run only: the plugin's folder, `.circi/screenshots/cypress`, is emptied when the run starts. The other CirCI plugins have their own folders next to it (`vitest`, `storybook`), which Cypress never touches or uploads. Cypress's automatic screenshot of a failing test isn't uploaded, and neither is a `cy.screenshot()` without a name. `cypress open` uploads nothing.
+Every screenshot a `cypress run` takes with a name, from that run only: the plugin's folder, `.circi/screenshots/cypress`, is cleared of earlier screenshots when the run starts. Images of your own in that folder are never deleted: they're uploaded too, with a line that counts them, so give `dir` a folder of its own. The other CirCI plugins have their own folders next to it (`vitest`, `storybook`), which Cypress never touches or uploads. Cypress's automatic screenshot of a failing test isn't uploaded, and neither is a `cy.screenshot()` without a name. `cypress open` uploads nothing.
+
+A run with a failed test uploads nothing: the screenshots it didn't take would show as removed. Set `uploadOnFailure: true` to upload anyway. In a sharded run, the build can't finish without the shard that failed, so re-run every shard once the tests are fixed.
+
+## `wait` makes the run a gate
+
+With `wait: true` the run fails while changes need review. It also fails when there's no result to wait for: the upload failed, no screenshot was taken, or the run is on CI and `CIRCI_TOKEN` or `CIRCI_API_URL` isn't set.
+
+A run that gets no secrets is skipped instead, with a line that says why: a pull request from a fork, Dependabot, or a run inside a GitHub fork. So is a run on your own machine without a token.
 
 ## What a screenshot shows
 
@@ -81,11 +91,12 @@ The same names and meanings as the [Vitest plugin](/ci/vitest/):
 | Option | Default | What it does |
 |---|---|---|
 | `name` | `cypress` | Build name. Give each browser or suite its own (`cypress-chrome`). |
-| `wait` | `false` | Wait for the result and fail the run while changes need review and this job is the gate. |
-| `strict` | `false` | Also fail the run if the upload fails. By default the tests pass or fail on their own. |
-| `shard` | `CIRCI_SHARD` (`2/4`) | This machine's share of a parallel run: give every machine the same `name` and its own shard, and they become one build. |
+| `wait` | `false` | Wait for the result and fail the run while changes need review and this job is the gate, or when there's no result ([details](#wait-makes-the-run-a-gate)). |
+| `strict` | `false` | Fail the run if the upload fails, also without `wait`. By default the tests pass or fail on their own. |
+| `uploadOnFailure` | `false` | Upload also when tests failed. |
+| `shard` | `CIRCI_SHARD` (`2/4`) | This machine's share of a parallel run: give every machine the same `name` and its own shard, and they become one build. A `CIRCI_SHARD` that isn't like `2/4` stops the run. |
 | `dir` | `.circi/screenshots` | The folder the plugins share, under the project root; this plugin writes to its `cypress` folder. |
-| `clean` | `true` | Empty the plugin's own folder when the run starts. |
+| `clean` | `true` | Remove earlier runs' screenshots from the plugin's own folder when the run starts. |
 | `root` | Cypress's project root | The project root. |
 | `apiUrl`, `token` | `CIRCI_API_URL`, `CIRCI_TOKEN` | Where to upload, and the project's token. Keep the token in the environment. |
 

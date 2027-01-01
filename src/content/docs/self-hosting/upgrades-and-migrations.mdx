@@ -7,25 +7,98 @@ description: "How to upgrade a running CirCI installation safely: migrations, ro
 
 import { Aside, Steps } from '@astrojs/starlight/components'
 
-CirCI is one image plus Postgres. Upgrading is: back up, build the new image, start it, and let it migrate.
+CirCI is one image plus Postgres. Upgrading is: back up, switch to the new release, start it, and let it migrate.
 
 <Steps>
 
 1. **Back up.** Save the database (and the storage if it's local disk). See [Backups](/self-hosting/backups/).
-2. **Read the changes.** Look through the repository's history since your commit, especially new migrations in `packages/db/migrations` and new environment variables.
-3. **Pull and rebuild.** Start the new image.
+2. **Read the changes.** Read the [changelog](/changelog/) from your version to the new one.
+3. **Switch to the release.** Check out its tag, never `main`: `main` can name an image that isn't published yet. Use the same `-f` files as when you installed.
 
    ```sh
-   git pull
+   git fetch --tags
+   git checkout @circi/server@<version>
    cd deploy
-   docker compose up -d --build
+   docker compose up -d
    ```
 
 4. **Let it migrate.** `serve`, `worker` and `all` apply pending migrations before they start serving, unless started with `--no-migrate`. Look at the log for the migration messages, and run `docker compose exec circi circi admin doctor`.
 
 </Steps>
 
-What each release changed is in the [changelog](/changelog/).
+With Terraform or Kubernetes, step 3 is different: see [Versions](#versions). What each release changed is in the [changelog](/changelog/).
+
+## Upgrading to 0.3.0
+
+Besides the steps above, 0.3.0 needs these from you. Do the first and the third before you start the new version, and the second and the fourth after.
+
+### 1. List the servers on your private network
+
+CirCI calls the addresses people enter only when they are public. That covers a self-managed GitLab, a Jira site, a workspace's identity provider and webhook receivers. If one of yours is on a private network, list its host in `.env` before you upgrade:
+
+```sh
+WEBHOOK_ALLOWED_PRIVATE_HOSTS=gitlab.corp.example,10.0.0.5
+```
+
+It takes host names and addresses separated by commas, without `https://` or a port. With [Terraform](/self-hosting/terraform/#settings) and [Helm](/self-hosting/kubernetes/) it's `allowed_private_hosts` under `webhooks`. The rules are in [Address rules](/integrations/webhooks/#address-rules).
+
+If you miss one, add it and restart. A GitLab, Jira or single sign-on connection that CirCI doesn't call shows **Needs attention** with the host to add, and the server's log names it at start. A webhook receiver shows "The address is on a private network" in its deliveries, and those deliveries aren't sent again.
+
+Redirects aren't followed either: if your GitLab or Jira address redirects, connect it again with the final address.
+
+### 2. Change your GitLab and Bitbucket webhooks
+
+Each GitLab and Bitbucket integration now has its own webhook address and its own secret. An owner or admin of each workspace does this after the upgrade:
+
+<Steps>
+
+1. Open **Workspace settings** › **Integrations**. An integration with work left says so, for example "3 webhooks to change".
+2. Open the integration. It lists the repositories to change, with the new address and secret to copy.
+3. On GitLab or Bitbucket, edit each repository's webhook and put the new address and secret on it.
+
+</Steps>
+
+Webhooks with the old address keep working until you change them. See [GitLab](/integrations/gitlab/#switch-from-the-old-address) and [Bitbucket](/integrations/bitbucket/#switch-from-the-old-address). GitHub needs no change.
+
+### 3. Check your Docker Compose install
+
+Compose now runs the released image, so `--build` is gone from the commands. Your data stays where it is.
+
+- **You've been running a build of `main`:** only move to a release that's at least as new. Migrations only go forward.
+- **You changed CirCI's code or its Dockerfile:** add `-f docker-compose.build.yml` and keep `--build`.
+- **You use the Caddy overlay:** it needs Docker Compose 2.24 or later, and port 3000 is no longer published. Point health checks and monitors at the dashboard's https address first.
+- **You changed `deploy/caddy/Dockerfile`,** for another DNS provider for example: add `-f docker-compose.caddy-build.yml` after the Caddy overlay and keep `--build`, or the certificate of your sites domain can't be renewed.
+- **You percent-encoded `POSTGRES_PASSWORD` in `.env`:** write it as it is.
+
+### 4. Upgrade the CLI and the plugins
+
+Update the packages your repositories use: `@circi/cli` 0.4.0, `@circi/vitest` 0.5.0, `@circi/cypress` 0.2.0 and `@circi/storybook` 0.2.0. Pull requests from forks and GitHub's merge queue need them. Then check what applies to you.
+
+**Runs that can fail now:**
+
+- **A plugin with `wait`** fails when the upload failed, when no screenshot was taken, or when a CI job has no `CIRCI_TOKEN` or `CIRCI_API_URL`. Give the job both, or leave `wait` off there. One case is a GitLab branch that a protected variable isn't exposed to. Runs of GitHub forks and Dependabot are skipped.
+- **Vitest with `wait` or `strict` in the root config** holds for every project that doesn't set its own, and fails if no project uses the plugin. Add `extends: true` to the projects, and `wait: false` to those that aren't a gate ([Monorepos](/ci/vitest/#monorepos)).
+- **Two names that make one file,** such as `price: 5` and `price: $5`, fail in Vitest and Cypress. Rename one.
+- **A Storybook story** fails when its fonts or images don't finish loading within `--story-timeout` seconds, or when two of its viewports share a name.
+
+**Screenshots to approve once:** the first build after the upgrade can show these as added and removed, or as changed.
+
+- Names with letters of a script other than Latin keep those letters. Other names stay as they are.
+- In a Vitest run with several browsers, names from the second browser on end with `@<browser>`.
+- Vitest runs that use `--reporter`, or projects in a monorepo, upload their screenshots. If nothing was uploaded from them before, all of them are added.
+- Storybook stories with lazy images show the images.
+
+**Other changes:**
+
+- Vitest and Cypress upload nothing when tests failed. Set `uploadOnFailure: true` if you want those builds.
+- The plugins delete only their own screenshots. If you keep other images in the same folder, move them or change `dir`, or they're uploaded too.
+- To re-run a sharded job on GitHub Actions or CircleCI, re-run every shard ([Sharding](/ci/cli/#sharding)).
+
+### Also good to know
+
+- Connecting a **new** GitHub App installation takes someone who administers it on GitHub, or an instance admin. Installations that are connected keep working. See [Who may connect an installation](/integrations/github/#who-may-connect-an-installation).
+- Some people may have to sign in once more. A session through a workspace's own identity provider covers that workspace only: to change an email address, password or linked accounts, sign in another way.
+- The server answers only the `/api/auth` addresses the dashboard and the sign-in flows use. A script that called another one needs the `circi admin` command or the matching `/api` route.
 
 ## Running migrations yourself
 
@@ -38,7 +111,7 @@ docker compose run --rm circi migrate          # applies migrations and exits
 
 ## Rolling deploys
 
-Background jobs are rows in the database and **outlive a deploy**. A new version has to understand jobs queued by the old one, and the old one may still be running while the new starts. CirCI avoids changing a job name or payload key without a rolling-deploy plan, so upgrading one step at a time is safe to roll out. If you skip many commits, stop the old workers and let the queue drain first (**Instance** › **Health** shows the queue depth), then upgrade.
+Background jobs are rows in the database and **outlive a deploy**. A new version has to understand jobs queued by the old one, and the old one may still be running while the new starts. CirCI avoids changing a job name or payload key without a rolling-deploy plan, so upgrading one step at a time is safe to roll out. If you skip many releases, stop the old workers and let the queue drain first (**Instance** › **Health** shows the queue depth), then upgrade.
 
 <Aside type="caution">
 Migrations are forward-only SQL. There's no automatic downgrade: to go back to an older version, restore the backup you took in step 1.
@@ -62,4 +135,4 @@ oci://ghcr.io/cir-ci/charts/circi     the Helm chart, version <version>
 
 To update a server that runs a published image, run the new version: change `circi_version` in the [Terraform module](/self-hosting/terraform/#updating) and apply, run `helm upgrade` with the chart's new `--version` ([Kubernetes](/self-hosting/kubernetes/)), or `docker pull` the new tag and restart the container. Migrations run as the server starts. `circi --version` and `GET /healthz` report the version a server runs. The images are `linux/amd64` and, from 0.2.1, `linux/arm64`.
 
-An install built from the repository (the compose files) has the version of the commit it was built from; note the commit you deployed (`git rev-parse HEAD`) so you can reproduce it or roll back.
+The Compose files run the release your checkout belongs to, or `CIRCI_VERSION` from `.env`. Never set an older version than has already run. An image you build yourself with `docker-compose.build.yml` has the version of its commit: note the commit (`git rev-parse HEAD`) so you can build it again.

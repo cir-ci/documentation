@@ -12,12 +12,14 @@ The `deploy/` folder of the repository is the reference install.
 
 <FolderTree
   title="The deploy folder"
-  desc="The files in deploy/: the Dockerfile, three compose files, the Caddyfile, a Caddy image and the example settings file."
+  desc="The files in deploy/: the Dockerfile, five compose files, the Caddyfile, a Caddy image and the example settings file."
   tree={`deploy/
     Dockerfile ## the app image
     docker-compose.yml ## app and Postgres, local-disk storage
+    docker-compose.build.yml ## overlay: builds the app from your checkout
     docker-compose.s3.yml ## overlay: a local SeaweedFS and S3 storage
     docker-compose.caddy.yml ## overlay: Caddy for TLS and sites
+    docker-compose.caddy-build.yml ## overlay: Caddy with another DNS module
     Caddyfile
     caddy/
         Dockerfile ## Caddy with the Route53 DNS module
@@ -26,18 +28,18 @@ The `deploy/` folder of the repository is the reference install.
 
 ## The base file
 
-`docker compose up -d --build` runs two services:
+Check out a release's tag first (`git checkout @circi/server@<version>`), not `main`. Then `docker compose up -d` runs two services:
 
 - **postgres** (`postgres:18-alpine`) with a named volume `pgdata`, a health check, user and database `circi`, and the password from `POSTGRES_PASSWORD`.
-- **circi**, built from `deploy/Dockerfile`, command `all` (server and worker in one process), published on `CIRCI_PORT` (default 3000). Files go to the `files` volume at `/var/lib/circi/files`. It waits for Postgres to be healthy, then applies migrations on start.
+- **circi**, the released image `ghcr.io/cir-ci/circi` at the version of your checkout, or `CIRCI_VERSION` from `.env`, command `all` (server and worker in one process), published on `CIRCI_PORT` (default 3000). Files go to the `files` volume at `/var/lib/circi/files`. It waits for Postgres to be healthy, then applies migrations on start.
 
-Everything the app reads comes from the `environment:` list, filled from `.env` (or the shell, or `--env-file`). The list has every [environment variable](/reference/environment-variables/) the server reads, so any of them set in `.env` reaches the container; one left empty counts as unset. The compose file builds `DATABASE_URL` from `POSTGRES_PASSWORD`, and fixes `STORAGE_PATH` to the volume. `.env.example` names every variable, most of them commented out.
+Everything the app reads comes from the `environment:` list, filled from `.env` (or the shell, or `--env-file`). The list has every [environment variable](/reference/environment-variables/) the server reads, so any of them set in `.env` reaches the container; one left empty counts as unset. The compose file sets `DATABASE_URL`, and passes `POSTGRES_PASSWORD` beside it as `PGPASSWORD`, so the password can have any characters. It also fixes `STORAGE_PATH` to the volume. `.env.example` names every variable, most of them commented out.
 
 For storage in S3 without the overlay, set `STORAGE_DRIVER=s3` and the `S3_*` variables in `.env`.
 
 ## Settings file
 
-Copy `.env.example` to `.env`. `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET` are required. For production also set:
+Copy `.env.example` to `.env`. `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET` are required. Generate the password with `openssl rand -hex 32`. Put one with a `$`, `#` or space in single quotes. For production also set:
 
 | Variable | Why |
 |---|---|
@@ -51,17 +53,30 @@ Every variable is in the [environment variable reference](/reference/environment
 
 ```sh
 # S3-compatible storage with a local SeaweedFS (development)
-docker compose -f docker-compose.yml -f docker-compose.s3.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.s3.yml up -d
 
 # TLS for the dashboard and the sites domain, with Caddy
-docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+
+# the app built from your checkout (development)
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 For production S3 point `S3_*` at AWS S3, Cloudflare R2, Backblaze B2 or similar instead of running the overlay's SeaweedFS. See [Storage](/self-hosting/storage/) and [TLS and reverse proxy](/self-hosting/tls-and-reverse-proxy/).
 
+The Caddy overlay needs Docker Compose 2.24 or later. It closes the app's own port, so Caddy is the only way in. It runs the released `ghcr.io/cir-ci/circi-caddy`, with the Route53 module, at the app's version.
+
+For another DNS provider, change the module in `deploy/caddy/Dockerfile` and the `dns` lines in the Caddyfile, and build it:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml -f docker-compose.caddy-build.yml up -d --build
+```
+
+You then update Caddy yourself with every upgrade: run the same command with `build --pull caddy` instead of `up -d --build`, then `up -d`.
+
 The Caddy overlay gives the Compose network a fixed subnet, `CIRCI_SUBNET` (`192.168.250.0/24`), and Caddy a fixed address in it, `CADDY_ADDRESS` (`192.168.250.10`): the only proxy the app trusts. Change both if the subnet overlaps a network the host has to reach, such as your VPC.
 
-To run published images with Terraform instead, see [Terraform](/self-hosting/terraform/).
+To run it with Terraform instead, see [Terraform](/self-hosting/terraform/).
 
 ## Running the server and worker separately
 

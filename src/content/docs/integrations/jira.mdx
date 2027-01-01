@@ -25,7 +25,7 @@ An owner or admin of the workspace opens **Workspace settings** › **Integratio
 
 </Steps>
 
-The site address must be an `https` address with a host name: IP addresses, `localhost` and `.local` names are refused, so the server can't be pointed at its own network. CirCI checks the credentials with Jira on connect. The token is stored encrypted. Issues are created as the account that owns the token. If Jira later rejects the credentials, the integration is flagged as needing attention.
+The site address must be an `https` address with a host name: IP addresses, `localhost` and `.local` names are refused, so the server can't be pointed at its own network. A name that resolves to a private address has to be listed in `WEBHOOK_ALLOWED_PRIVATE_HOSTS` (see [Address rules](/integrations/webhooks/#allow-hosts-on-your-own-network)), and redirects aren't followed. CirCI checks the credentials with Jira on connect. The token is stored encrypted. Issues are created as the account that owns the token. If Jira later rejects the credentials, the integration is flagged as needing attention.
 
 ### Choose a project and issue type
 
@@ -46,7 +46,7 @@ On success CirCI records the issue key (for example `WEB-45`) on the build and s
 | The site address is refused | It must be an `https` address with a host name. IP addresses, `localhost` and `.local` names are refused |
 | Connect fails with a message | Jira rejected the email and API token pair. Check the account email and create a new token |
 | Creating an issue fails with Jira's error | The **Issue type** doesn't exist in that Jira project. CirCI doesn't check it when you save. Fix the name or leave it empty for `Task` |
-| The integration shows **needs attention** | Jira rejected the credentials later. Connect again |
+| The integration shows **needs attention** | Jira rejected the credentials later: connect again. Or the site is on a private network: an operator adds the host it names to `WEBHOOK_ALLOWED_PRIVATE_HOSTS` |
 
 ## Not supported yet
 

@@ -82,7 +82,7 @@ Every [environment variable](/reference/environment-variables/) the server reads
 | `vapid` | `public_key`, `subject` |
 | `sites` | `host` (without `caddy`), `max_mb` |
 | `jobs` | `upload_timeout_minutes`, `gc_grace_hours`, `retention_days`, `retry_base_seconds`, `retry_max_seconds` |
-| `webhooks` | `timeout_seconds`, `allow_private_addresses` |
+| `webhooks` | `timeout_seconds`, `allow_private_addresses`, `allowed_private_hosts` |
 | `tuning` | `database_pool_max`, `diff_engine`, `diff_threads`, `live_max_streams` |
 
 `log_level` and `workspace_creation` are variables of their own, and so is each secret (below).

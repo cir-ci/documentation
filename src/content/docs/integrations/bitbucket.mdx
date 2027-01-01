@@ -35,13 +35,28 @@ A connection is one Bitbucket workspace, and a Bitbucket workspace can be connec
 
 ### Add the webhook on Bitbucket
 
-On the Bitbucket integration's page, owners and admins see the webhook address and the secret. In each Bitbucket repository open **Repository settings** › **Webhooks** and add:
+Each integration has its own webhook address and its own random secret, and what arrives there counts for that integration's projects only. Owners and admins see both on the integration's page. In each Bitbucket repository open **Repository settings** › **Webhooks** and add:
 
-- **URL**: `PUBLIC_URL/webhooks/bitbucket` (the alias `PUBLIC_URL/api/integrations/bitbucket/webhook` also works).
-- **Secret**: the secret shown on the integration's page. It's derived from the instance secret.
+- **URL**: the address shown on the integration's page, `PUBLIC_URL/webhooks/bitbucket/<integration ID>`.
+- **Secret**: the secret shown there. It stays the same unless the instance secret changes.
 - **Triggers**: pull request created, updated, and comment created.
 
 CirCI checks the `X-Hub-Signature` header on every delivery.
+
+### Switch from the old address
+
+Webhooks set up before server 0.3.0 use the address `PUBLIC_URL/webhooks/bitbucket`. They keep working until you change them, and the **Integrations** page says how many are left to change, for example "3 webhooks to change". For each one:
+
+<Steps>
+
+1. Open the integration's page. It lists the repositories to change, with the new address and secret.
+2. In Bitbucket, edit the repository's webhook and put both on it.
+
+</Steps>
+
+A repository leaves the list after its next pull request or `/circi` command. From then on the old address no longer works for it.
+
+Until you switch, CirCI reads the pull request or comment a webhook mentions from Bitbucket with the integration's token and acts on what it finds. So the token must be able to read pull requests and their comments, and a `/circi` command counts only if its comment is at most 15 minutes old.
 
 ## What appears where
 
@@ -87,11 +102,11 @@ Who blocks the merge, Bitbucket's status or the CI job, is explained in [How a b
 | Connect fails with a message | The token was rejected, can't read the Bitbucket workspace, or the workspace ID is wrong. For an app password, check the **Username** too |
 | Statuses appear but no comment | The webhook isn't added, or its secret doesn't match. Check the webhook's request log in Bitbucket |
 | Every command gets the "couldn't tell who you are" answer | Expected today: see the caution above. Review in the dashboard |
-| The integration shows **needs attention** | Bitbucket rejected the token. Connect again with a new token |
+| The integration shows **needs attention** | The page says why. Bitbucket rejected the token: connect again with a new one. The token can't read a pull request: give it access, or [switch the webhook](#switch-from-the-old-address) |
 
 ## What the webhook handles
 
-- Pull request created or updated: remembers the author, and gives builds their pull request number by matching the source commit or branch.
+- Pull request created or updated: remembers the author, and gives builds their pull request number by matching the source commit, or the source branch for builds of the last week.
 - Comment created on a pull request: the `/circi` commands.
 
 Nothing happens when a pull request is merged or declined.

@@ -40,17 +40,19 @@ it('primary button', async () => {
 })
 ```
 
-No CirCI import goes in a test file. Set `CIRCI_API_URL` and `CIRCI_TOKEN` in CI. Without them the reporter prints a line and does nothing, and the screenshots stay in `.circi/screenshots/vitest` (add `.circi` to `.gitignore`).
+No CirCI import goes in a test file. Set `CIRCI_API_URL` and `CIRCI_TOKEN` in CI. Without them nothing is uploaded and the screenshots stay in `.circi/screenshots/vitest` (add `.circi` to `.gitignore`). With `wait: true` a CI run without them fails ([`wait`](#wait-makes-the-run-a-gate)).
 
 ## What the plugin does
 
-It registers the reporter, beside Vitest's default one or the reporters you list, and a browser setup file that replaces `toMatchScreenshot`. Each call waits for fonts and two animation frames (CSS animation, transitions and the caret are off), then writes `.circi/screenshots/vitest/<test file>/<name>.png` under the project root, where `/` in the name makes folders. Each CirCI plugin has its own folder under `.circi/screenshots` (`vitest`, [`cypress`](/ci/cypress/), [`storybook`](/ci/storybook/)), so they never upload or delete each other's files; versions of `@circi/vitest` before 0.4.0 wrote straight to `.circi/screenshots`. When the run starts the reporter empties its folder, so screenshots of tests you removed aren't uploaded again; when it ends, it uploads what the run wrote.
+It registers the reporter, beside Vitest's default one or the reporters you list (`--reporter` doesn't turn it off), and a browser setup file that replaces `toMatchScreenshot`. Each call waits for fonts and two animation frames (CSS animation, transitions and the caret are off), then writes `.circi/screenshots/vitest/<test file>/<name>.png` under the project root, where `/` in the name makes folders. Each CirCI plugin has its own folder under `.circi/screenshots` (`vitest`, [`cypress`](/ci/cypress/), [`storybook`](/ci/storybook/)), so they never upload or delete each other's files; versions of `@circi/vitest` before 0.4.0 wrote straight to `.circi/screenshots`. When the run starts the reporter removes the screenshots of earlier runs, so those of tests you removed aren't uploaded again; when it ends, it uploads the folder. It keeps a list of its own files there, `.circi-captures.json`, and never deletes images it didn't make: those are uploaded too, with a line that counts them, so give `dir` a folder of its own. Two runs at the same time in one checkout each need their own `dir`.
 
 The target can be a locator, an element, or `page`. Options such as `screenshotOptions.mask` go to Playwright.
 
 ### Names
 
-A screenshot is named by its test file, relative to the project root, and the name you pass. A call without a name gets Vitest's generated name, `<describe> > <test> <n>`, where `n` counts that test's calls from 1. It's the same on every run as long as the test's title and the order of its calls stay the same, so give a name to any screenshot that has to survive a rename. Two calls with the same name in one file overwrite each other.
+A screenshot is named by its test file, relative to the project root, and the name you pass. A call without a name gets Vitest's generated name, `<describe> > <test> <n>`, where `n` counts that test's calls from 1. It's the same on every run as long as the test's title and the order of its calls stay the same, so give a name to any screenshot that has to survive a rename.
+
+Spaces become dashes and punctuation is dropped. Letters of scripts other than Latin stay (`דף הבית 1` is `דף-הבית-1`), but accented Latin letters are dropped (`café` is `caf`). Two different names in one test file that come out as the same file, such as `price: 5` and `price: $5`, fail the test that takes the second. On macOS and Windows `Button` and `button` are one file too. A retried test takes the same names again, which is fine.
 
 ## Who gates: `local`
 
@@ -84,9 +86,35 @@ What changes:
 - The reporter empties `.circi/screenshots/vitest` itself, so remove a `globalSetup` that did.
 - `collectToMatchScreenshot` is gone. Use `local: true`: the plugin uploads every `toMatchScreenshot` capture, and Vitest keeps comparing against `__screenshots__`.
 
+## `wait` makes the run a gate
+
+With `wait: true` the run fails while changes need review. It also fails when there's no result to wait for:
+
+- the upload failed
+- no screenshot was taken
+- the run is on CI, and `CIRCI_TOKEN` or `CIRCI_API_URL` isn't set
+
+A run that gets no secrets is skipped instead, with a line that says why: a pull request from a fork, Dependabot, or a run inside a GitHub fork. So is a run on your own machine without a token. GitLab doesn't give a protected variable to an unprotected branch: a pipeline there fails, so expose the variable to it or leave `wait` off.
+
+## When tests fail
+
+A run whose tests failed, or that was interrupted, uploads nothing: the screenshots it didn't take would show as removed. Set `uploadOnFailure: true` to upload anyway. With `local: true` it's on unless you turn it off, because there a changed screenshot fails its test.
+
+In a sharded run, the build can't finish without the shard that failed. Once the tests are fixed, re-run every shard.
+
 ## One build per browser, and shards
 
-One plugin uploads one build. For several browsers, run Vitest once per browser (`vitest --project chromium`), each with its own `name` (`vitest-chromium`, `vitest-firefox`) so each has its own baselines; two browsers in one run would share a path. `vitest --shard=2/4` is picked up automatically and uploaded as shard 2 of 4 of the same build.
+To review each browser as a build of its own, run Vitest once per browser (`vitest --project chromium`), each with its own `name` (`vitest-chromium`, `vitest-firefox`) so each has its own baselines.
+
+Several browsers in one run make one build. The first browser in `instances` keeps the plain names. The others' names end with the browser, `primary@firefox`, or with the instance's `name` when the browser is the same. Projects that run different test files keep their names.
+
+`vitest --shard=2/4` is picked up automatically and uploaded as shard 2 of 4 of the same build.
+
+## Monorepos
+
+Put `circi()` in the root config, with `extends: true` in the projects, or in the projects' own configs. Plugins with the same `name` and options send one build, and its screenshots are named from the folder Vitest was started in: `packages/a/src/button.test.ts/primary`.
+
+`wait` and `strict` come from the nearest place that sets them: a `CirciReporter` you list, then the project's `circi()`, then the root's. So `wait: true` in the root holds for every project that doesn't set it. Set `wait: false` in a project that isn't a gate. If the root's `circi()` has `wait` or `strict` and no project uses the plugin, the run fails and says so.
 
 ## Options
 
@@ -97,8 +125,9 @@ One plugin uploads one build. For several browsers, run Vitest once per browser 
 | `name` | The build name. |
 | `dir` | The folder the plugins share, relative to the project root; this plugin writes to its `vitest` folder. Default `.circi/screenshots`. |
 | `root` | The project root. |
-| `wait` | Fail the run when changes need review. |
-| `strict` | Fail the run when the upload fails. By default a failed upload never changes the test result. |
+| `wait` | Fail the run when changes need review, or when there's no result ([details](#wait-makes-the-run-a-gate)). Default `false`. |
+| `strict` | Fail the run when the upload fails, also without `wait`. By default a failed upload doesn't change the test result. |
+| `uploadOnFailure` | Upload also when tests failed or the run was interrupted. Default `false`, or `true` with `local: true`. |
 | `site` | Also host Vitest's HTML test report next to the build, as a [hosted site](/dashboard/hosted-sites/) (from 0.4.0). `true`, or `{ name, dir }`. Default off. |
 
 ## Host the test report

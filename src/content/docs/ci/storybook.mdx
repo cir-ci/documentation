@@ -40,13 +40,13 @@ import { Aside, Steps } from '@astrojs/starlight/components'
    npx circi-storybook upload --wait
    ```
 
-   `--build` runs `storybook build` for you instead. Without the token or the address, the screenshots are written to `.circi/screenshots/storybook` and nothing is uploaded, so you can look at them locally.
+   `--build` runs `storybook build` for you instead. Without the token or the address, the screenshots are written to `.circi/screenshots/storybook` and nothing is uploaded, so you can look at them locally. On CI, `--wait` then exits `2` ([`--wait`](#--wait-makes-the-run-a-gate)).
 
 4. Open the build in the dashboard. The first build has nothing to compare with, so approve every screenshot once ([First review](/getting-started/first-review/)).
 
 </Steps>
 
-A story's screenshot is named by its title and story name: `Components/Button` and `Primary` become `components/button/primary`. Renaming a story starts a new baseline.
+A story's screenshot is named by its title and story name: `Components/Button` and `Primary` become `components/button/primary`. Letters of scripts other than Latin stay, so `ボタン` keeps its name. Two stories never share a name: the second gets its story ID at the end. Renaming a story starts a new baseline.
 
 ## What a screenshot is
 
@@ -54,7 +54,7 @@ A story's screenshot is named by its title and story name: `Components/Button` a
 - **`layout: 'fullscreen'`:** the whole page, at the viewport's width and the content's full height.
 - **A story that renders nothing** fails with "rendered nothing" instead of uploading a blank image.
 
-Before each screenshot the story has to be still: Storybook has reported it rendered and its `play` function finished, fonts and images are loaded, and animations, transitions and the caret are off. A story that throws, or whose `play` function throws, is reported with its message. The other stories still run, but nothing is uploaded and the command exits `2`: a partial build would show the failed stories as removed.
+Before each screenshot the story has to be still: Storybook has reported it rendered and its `play` function finished, fonts and images are loaded (images with `loading="lazy"` too), and animations, transitions and the caret are off. A story that throws, whose `play` function throws, or whose fonts or images don't finish loading within `--story-timeout` seconds is reported with its message. The other stories still run, but nothing is uploaded and the command exits `2`: a partial build would show the failed stories as removed.
 
 ## Per story
 
@@ -78,7 +78,7 @@ export const Open = {
 | `padding` | Pixels of space around the crop. |
 | `delay` | Milliseconds to wait after the story renders. |
 
-A viewport the story chose with Storybook's Viewport addon (`globals.viewport`, or `parameters.viewport.defaultViewport` in Storybook 8) is its screenshot's viewport, unless `parameters.circi.viewports` is set. With more than one viewport or browser, a screenshot's name gets `@<viewport>` or `@<browser>`: `components/button/primary@mobile`.
+A viewport the story chose with Storybook's Viewport addon (`globals.viewport`, or `parameters.viewport.defaultViewport` in Storybook 8) is its screenshot's viewport, unless `parameters.circi.viewports` is set. With more than one viewport or browser, a screenshot's name gets `@<viewport>` or `@<browser>`: `components/button/primary@mobile`. A story with two different viewports of the same name fails: give each its own name.
 
 ## Options
 
@@ -87,19 +87,27 @@ All optional. In `circi({ … })` they are `circi.Options`; `circi-storybook upl
 | Option | Flag | What it does |
 |---|---|---|
 | `name` | `--name` | Build name. Default `storybook`. |
-| `wait` | `--wait` | Wait for the result; exit `1` while changes need review and this job is the gate. |
-| `strict` | `--strict` | Exit `2` if the upload fails. |
+| `wait` | `--wait` | Wait for the result; exit `1` while changes need review and this job is the gate, and `2` when there's no result. |
+| | `--timeout` | How long `--wait` waits, in seconds. Default 600, counted [once every shard is in](/ci/cli/#sharding). |
+| `strict` | `--strict` | Exit `2` if the upload fails, also without `--wait`. |
 | `shard` | `--shard 2/4` | Screenshot and upload one share of the stories, as one shard of a parallel build. |
 | `browsers` | `--browser` | `chromium` (default), `firefox`, `webkit`. |
 | `viewports` | `--viewport` | `1280x720` (default), or named: `mobile=390x844`. |
 | `include`, `exclude` | `--include`, `--exclude` | Globs over a story ID or `Title/Story name`. |
 | `concurrency` | `--concurrency` | Stories screenshotted at once. Default 4. |
+| `timeout` | `--story-timeout` | Seconds a story may take to render, and then to load its fonts and images. Default 30. |
 | `site` | `--site [name]` | Also upload the built Storybook as a [hosted site](/dashboard/hosted-sites/), so reviewers can open the live story. |
 | `staticDir`, `build` | the folder argument, `--build` | The built Storybook (default `storybook-static`), and whether to build it first. |
-| `dir`, `clean`, `root` | `--dir`, `--clean`, `--root` | Where screenshots are written (default `.circi/screenshots`, in its `storybook` folder), whether to empty that folder first, and the project root. |
+| `dir`, `clean`, `root` | `--dir`, `--clean`, `--root` | Where screenshots are written (default `.circi/screenshots`, in its `storybook` folder), whether to remove earlier screenshots from that folder first (default no), and the project root. |
 | `apiUrl`, `token` | `--api-url`, `CIRCI_TOKEN` | Default `CIRCI_API_URL` and `CIRCI_TOKEN`. Keep the token in the environment. |
 
-`apiUrl`, `token`, `name`, `dir`, `clean`, `root`, `wait`, `strict` and `shard` mean the same as in the [Vitest plugin](/ci/vitest/). Exit codes: `0` done, `1` changes need review (with `--wait`), `2` a story failed, bad flags or setup, or a failed upload with `--strict`.
+`apiUrl`, `token`, `name`, `dir`, `clean`, `root`, `wait`, `strict` and `shard` mean the same as in the [Vitest plugin](/ci/vitest/). Exit codes: `0` done, `1` changes need review (with `--wait`), `2` a story failed, bad flags or setup, or a failed upload with `--strict` or `--wait`.
+
+### `--wait` makes the run a gate
+
+With `--wait` (or `wait: true`) the command also fails when there's no result to wait for: it exits `2` when the upload failed, or when it runs on CI and `CIRCI_TOKEN` or `CIRCI_API_URL` isn't set. A run that gets no secrets is skipped instead, with a line that says why: a pull request from a fork, Dependabot, or a run inside a GitHub fork. So is a run on your own machine without a token.
+
+In a sharded run, a shard with a failed story sends nothing and the build can't finish without it. Fix the story, then re-run every shard.
 
 Give the build its own name if the same commit also uploads other screenshots ([several builds per commit](/ci/ci-examples/#several-builds-per-commit)). The complete CI workflow, with the pull request check, is in the [GitHub Actions guide](/ci/github-actions/): replace its test and upload steps with the two commands above.
 

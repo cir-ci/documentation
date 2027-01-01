@@ -37,7 +37,8 @@ Limits are grouped by what they bound. A value that an administrator can change 
 | What is retried | Network failures, `429` and `5xx` answers |
 | Time per API call | 30 seconds; 2 minutes for a file or site upload |
 | `--wait` polling | Every 0.5 seconds, growing by half each time to 2 seconds |
-| `--wait` timeout | `--timeout`, 600 seconds by default |
+| `--wait` timeout | `--timeout`, 600 seconds by default, once every shard is in |
+| `--wait` for the other shards | 30 minutes, or `--timeout` if that's longer |
 
 ## Hosted sites
 

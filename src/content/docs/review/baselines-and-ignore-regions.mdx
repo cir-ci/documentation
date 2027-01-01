@@ -32,7 +32,7 @@ Within the build, screenshots are paired by name:
 
 The default branch is a project setting (`main` unless changed). On it, approving a screenshot makes it the baseline that every other branch is compared with. With **Approve default-branch builds automatically** on, a default-branch build is approved without review once there is an approved baseline to compare with, so a project's first build is always reviewed. See [Project settings](/settings/project-settings/) and [Reviewing a build](/review/reviewing-a-build/).
 
-A rejected screenshot never becomes a baseline.
+A rejected screenshot never becomes a baseline. Neither does a pull request from a fork's `main`: its branch shows as `fork:main`, so it doesn't count as a build of the default branch.
 
 ## The Baselines page
 

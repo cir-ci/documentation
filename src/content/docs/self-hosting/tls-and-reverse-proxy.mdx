@@ -38,20 +38,20 @@ CirCI speaks plain HTTP on port 3000. Put a TLS proxy in front of it: sign-in ne
 
    ```sh
    DASHBOARD_HOST=ci.acme.io
-   SITES_HOST=acme-sites.com      # only if you host sites
+   SITES_HOST=acme-sites.com      # the overlay needs both
    ```
 
 2. **Start the overlay.** Give Caddy AWS credentials for Route53 (see below) first:
 
    ```sh
-   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
    ```
 
 </Steps>
 
-The overlay adds a `caddy` service (ports 80, 443 and 443/udp, a `caddy-data` volume for certificates), and sets `PUBLIC_URL=https://$DASHBOARD_HOST`, `STATIC_SITES_HOST=$SITES_HOST` and `TRUSTED_PROXIES` to Caddy's own address on the app. Caddy has a fixed address on a fixed subnet, `CADDY_ADDRESS` (`192.168.250.10`) in `CIRCI_SUBNET` (`192.168.250.0/24`), so the app believes the client address Caddy forwards and nobody else's. Change both in `.env` if the subnet overlaps a network the host reaches.
+The overlay adds a `caddy` service (ports 80, 443 and 443/udp, a `caddy-data` volume for certificates), and sets `PUBLIC_URL=https://$DASHBOARD_HOST`, `STATIC_SITES_HOST=$SITES_HOST` and `TRUSTED_PROXIES` to Caddy's own address on the app. Caddy has a fixed address on a fixed subnet, `CADDY_ADDRESS` (`192.168.250.10`) in `CIRCI_SUBNET` (`192.168.250.0/24`), so the app believes the client address Caddy forwards and nobody else's. Change both in `.env` if the subnet overlaps a network the host reaches. The app's port 3000 isn't published with this overlay. It needs Docker Compose 2.24 or later.
 
-Caddy needs **AWS credentials for Route53** to get the wildcard certificate of the sites domain (DNS-01): an instance role works without variables, otherwise set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_REGION`, default `us-east-1`).
+Caddy needs **AWS credentials for Route53** to get the wildcard certificate of the sites domain (DNS-01): an instance role works without variables, otherwise set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_REGION`, default `us-east-1`). Another DNS provider needs its own Caddy: see [Docker Compose](/self-hosting/docker-compose/#overlays).
 
 </TabItem>
 <TabItem label="Your own proxy">
@@ -75,7 +75,7 @@ If you host sites, the proxy must pass every host on the sites domain, and any v
 - A catch-all `https://` site with **on-demand TLS** serves custom domains: before issuing a certificate Caddy asks CirCI at `http://circi:3000/internal/tls-ask`, which answers `200` only for a domain a project has verified.
 - `/internal/*` answers 404 from outside on every site.
 
-To use another DNS provider than Route53, swap the `caddy-dns/route53` module in `deploy/caddy/Dockerfile` and the `dns` line in the Caddyfile.
+To use another DNS provider than Route53, swap the `caddy-dns/route53` module in `deploy/caddy/Dockerfile` and the `dns` lines in the Caddyfile, and build Caddy with the `docker-compose.caddy-build.yml` [overlay](/self-hosting/docker-compose/#overlays).
 
 ## Live updates need an unbuffered stream
 

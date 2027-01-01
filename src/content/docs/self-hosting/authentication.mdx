@@ -74,11 +74,11 @@ Without mail on the server, email codes can't be switched on, invitations can't 
 
 An owner or admin connects the workspace's own OpenID Connect provider in **Settings** › **Sign-in and domains** (see [Workspace settings](/settings/workspace-settings/#single-sign-on)). What the code guarantees:
 
-- The issuer address must be a public `https` address, with the same private-address rules as a [webhook](/integrations/webhooks/#address-rules) (`WEBHOOK_ALLOW_PRIVATE_ADDRESSES` lifts them, and then plain `http` is allowed too). CirCI fetches the issuer's `/.well-known/openid-configuration` when you save, and refuses an address with no valid discovery document, or one that doesn't answer.
+- The issuer address must be a public `https` address, with the same private-address rules as a [webhook](/integrations/webhooks/#address-rules) (a provider on your own network has to be listed in `WEBHOOK_ALLOWED_PRIVATE_HOSTS`; `WEBHOOK_ALLOW_PRIVATE_ADDRESSES` lifts the rules, and then plain `http` is allowed too). The address is checked again at every sign-in. CirCI fetches the issuer's `/.well-known/openid-configuration` when you save, and refuses an address with no valid discovery document, or one that doesn't answer.
 - The provider ID is `<workspace slug>-sso`, with the scopes `openid`, `email` and `profile`, and PKCE on. The redirect address to register is `<PUBLIC_URL>/api/auth/sso/callback/<workspace slug>-sso`.
 - A workspace can register up to 3 providers.
 - Identities are matched by provider and subject, never by email. A login whose address already belongs to another account is refused ("That address already has an account. Sign in the way you did before.").
-- New accounts join that workspace only, as members. The session they get opens that workspace only.
+- New accounts join that workspace only, as members. The session they get opens that workspace only. To change an email address or password, link accounts, end other sessions, manage the devices that get notifications or use the instance admin pages, sign in with a password, an email code or one of the instance's providers.
 - The client secret is stored with the provider and never sent back.
 - A provider an instance admin registered has no workspace and behaves like the instance-wide ones.
 

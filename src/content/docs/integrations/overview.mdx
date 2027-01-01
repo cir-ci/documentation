@@ -39,13 +39,13 @@ Open **Workspace settings**, then **Integrations**. The page lists the integrati
 
 Adding an integration connects it. Its own page then maps projects to targets: which repository, channel, tracker project or Figma file each project uses. Some kinds also keep project-wide links there (Figma's frame links). A project can map to one git host and to one connection per tracker kind, and mapping it to another moves it.
 
-If a provider rejects the stored credentials (a revoked token, an uninstalled app), the integration is flagged as needing attention. The page shows a banner with the reason, and no notices go out for it until you reconnect. Connecting the same account again replaces its credentials and clears the flag for git hosts, and Slack's Reinstall button does the same for Slack.
+If a provider rejects the stored credentials (a revoked token, an uninstalled app), or its server is on a private network the instance doesn't [allow](/integrations/webhooks/#allow-hosts-on-your-own-network), the integration is flagged as needing attention. The page shows a banner with the reason, and no notices go out for it until you reconnect. Connecting the same account again replaces its credentials and clears the flag for git hosts, and Slack's Reinstall button does the same for Slack.
 
 An external account connects to one workspace of the instance. A second workspace that tries the same GitHub installation, GitLab user, Bitbucket workspace or Figma account is refused with "That &lt;kind&gt; account is already connected to another workspace".
 
 ## Who can add them
 
-Owners and admins of the workspace connect, map and remove integrations. Other members can look at the integrations and their mappings. Credentials are stored encrypted and never sent back to the dashboard. See [Members and roles](/settings/members-and-roles/).
+Owners and admins of the workspace connect, map and remove integrations. A new GitHub installation also takes someone who [administers it on GitHub](/integrations/github/#who-may-connect-an-installation), or an instance admin. Other members can look at the integrations and their mappings. Credentials are stored encrypted and never sent back to the dashboard. See [Members and roles](/settings/members-and-roles/).
 
 A GitHub link can also be made from a project's own settings page and by `circi admin github link`; see [GitHub](/integrations/github/).
 
